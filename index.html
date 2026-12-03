@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kho link</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1ec;--card:#fbfcfa;--ink:#16231f;--mute:#62716b;--line:#d3dad4;--pine:#17594a;--pine-d:#0f4034;--amber:#c27a12;--danger:#b3372b}
+@media (prefers-color-scheme:dark){:root{--bg:#111a17;--card:#18241f;--ink:#e8efe9;--mute:#93a39b;--line:#2b3b34;--pine:#4fb99c;--pine-d:#7ad3b9;--amber:#e3a342;--danger:#ec7a6d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 "Be Vietnam Pro",system-ui,sans-serif;padding:max(20px,env(safe-area-inset-top)) 20px 48px}
+.wrap{max-width:1100px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:20px 0 24px}
+h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em}
+.tools{display:flex;gap:10px;flex-wrap:wrap}
+input,button{font:inherit}
+input[type=text],input[type=url],input[type=password],input[type=search]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+input:focus-visible,button:focus-visible,.card:focus-visible{outline:2px solid var(--pine);outline-offset:2px}
+.btn{padding:10px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:500}
+.btn.pri{background:var(--pine);border-color:var(--pine);color:#fff;font-weight:700}
+.btn.pri:hover{background:var(--pine-d)}
+@media (prefers-color-scheme:dark){.btn.pri{color:#0b1512}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
+.card:hover{border-color:var(--pine);transform:translateY(-2px)}
+.thumb{aspect-ratio:16/10;background:var(--line);position:relative;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.ph{width:100%;height:100%;display:grid;place-items:center;font-size:54px;font-weight:800;color:var(--pine);background:linear-gradient(135deg,color-mix(in srgb,var(--pine) 14%,var(--card)),var(--card))}
+.lock{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;align-items:center;background:var(--amber);color:#1b1304;padding:3px 10px 3px 8px;border-radius:99px;font-size:12px;font-weight:700}
+.meta{padding:12px 14px 14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.del{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--danger);cursor:pointer;font-size:18px;line-height:1;opacity:0;transition:opacity .15s}
+.card:hover .del,.del:focus-visible{opacity:1}
+@media (hover:none){.del{opacity:1}}
+.empty{padding:60px 20px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:10px}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:24px;width:min(420px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(10,20,16,.55)}
+dialog h2{margin:0 0 16px;font-size:19px}
+label{display:block;font-weight:500;margin:12px 0 4px}
+.hint{color:var(--mute);font-size:13px;margin-top:4px}
+.chk{display:flex;gap:8px;align-items:center;margin:14px 0 0}
+.chk input{width:18px;height:18px;accent-color:var(--pine)}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+.err{color:var(--danger);min-height:20px;margin-top:10px;font-size:14px}
+.note{background:var(--card);border:1px solid var(--amber);border-radius:10px;padding:14px 16px;margin-bottom:18px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Kho link</h1>
+    <div class="tools">
+      <input type="search" id="q" placeholder="Tìm theo tên" aria-label="Tìm theo tên" style="width:200px">
+      <button class="btn pri" id="addBtn">Thêm link</button>
+    </div>
+  </header>
+  <div id="setup" class="note" hidden>Chưa cấu hình. Dán địa chỉ Web app của Apps Script vào biến <b>API_URL</b> ở đầu phần script trong file index.html.</div>
+  <div id="grid" class="grid"></div>
+</div>
+
+<dialog id="dAdd">
+  <form id="fAdd" method="dialog">
+    <h2>Thêm link</h2>
+    <label for="aTitle">Tên</label><input type="text" id="aTitle" required maxlength="80">
+    <label for="aUrl">Địa chỉ link</label><input type="url" id="aUrl" placeholder="https://" required>
+    <label for="aImg">Ảnh đại diện (không bắt buộc)</label><input type="url" id="aImg" placeholder="https://...">
+    <div class="hint">Để trống thì ảnh chụp trang web được tạo tự động. Link bị khóa không có ảnh tự động, hãy dán link ảnh nếu muốn.</div>
+    <div class="chk"><input type="checkbox" id="aLock"><label for="aLock" style="margin:0">Khóa link bằng mật khẩu</label></div>
+    <div id="lpBox" hidden><label for="aLp">Mật khẩu để mở link này</label><input type="password" id="aLp" autocomplete="new-password"></div>
+    <label for="aAdmin">Mật khẩu quản trị</label><input type="password" id="aAdmin" required autocomplete="current-password">
+    <div class="err" id="aErr" role="alert"></div>
+    <div class="row"><button type="button" class="btn" data-close>Hủy</button><button class="btn pri" id="aOk">Lưu link</button></div>
+  </form>
+</dialog>
+
+<dialog id="dPw">
+  <form id="fPw" method="dialog">
+    <h2 id="pTitle"></h2>
+    <label for="pIn">Mật khẩu</label><input type="password" id="pIn" required autocomplete="off">
+    <div class="err" id="pErr" role="alert"></div>
+    <div class="row"><button type="button" class="btn" data-close>Hủy</button><button class="btn pri" id="pOk">Xác nhận</button></div>
+  </form>
+</dialog>
+
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbxilMSJf0mBrHOY1ICTKa3jy8xtlVs14-oYdc-Y4rTWnmwIoLAzUk3x69ydAowKqbBAWw/exec'; // Dán địa chỉ Web app Apps Script (kết thúc bằng /exec)
+
+const $ = s => document.querySelector(s);
+let items = [];
+let pwHandler = null;
+
+async function call(body) {
+  const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  return r.json();
+}
+async function load() {
+  $('#grid').innerHTML = '<div class="empty">Đang tải danh sách...</div>';
+  try {
+    const d = await (await fetch(API_URL)).json();
+    items = d.items || [];
+    render();
+  } catch (e) { $('#grid').innerHTML = '<div class="empty">Không tải được danh sách. Kiểm tra lại API_URL và quyền truy cập của Web app.</div>'; }
+}
+const shot = u => 'https://s.wordpress.com/mshots/v1/' + encodeURIComponent(u) + '?w=640&h=400';
+
+function render() {
+  const q = $('#q').value.trim().toLowerCase();
+  const list = items.filter(i => i.title.toLowerCase().includes(q));
+  const g = $('#grid'); g.innerHTML = '';
+  if (!list.length) { g.innerHTML = '<div class="empty">' + (items.length ? 'Không có link nào khớp.' : 'Chưa có link nào. Bấm “Thêm link” để bắt đầu.') + '</div>'; return; }
+  for (const it of list) {
+    const c = document.createElement('div');
+    c.className = 'card'; c.tabIndex = 0; c.setAttribute('role', 'link');
+    const t = document.createElement('div'); t.className = 'thumb';
+    const src = it.image || (!it.locked && it.url ? shot(it.url) : '');
+    const ph = () => { t.querySelector('img')?.remove(); const p = document.createElement('div'); p.className = 'ph'; p.textContent = (it.title[0] || '?').toUpperCase(); t.prepend(p); };
+    if (src) { const im = new Image(); im.alt = ''; im.loading = 'lazy'; im.src = src; im.onerror = ph; t.append(im); } else ph();
+    if (it.locked) { const l = document.createElement('span'); l.className = 'lock'; l.textContent = '🔒 Đã khóa'; t.append(l); }
+    const m = document.createElement('div'); m.className = 'meta'; m.textContent = it.title; m.title = it.title;
+    const d = document.createElement('button'); d.className = 'del'; d.textContent = '×'; d.setAttribute('aria-label', 'Xóa ' + it.title);
+    d.onclick = e => { e.stopPropagation(); askPw('Nhập mật khẩu quản trị để xóa “' + it.title + '”', async pw => {
+      const r = await call({ action: 'delete', id: it.id, adminPassword: pw }); if (r.ok) { items = items.filter(x => x.id !== it.id); render(); } return r; }); };
+    const open = () => {
+      if (!it.locked) return window.open(it.url, '_blank', 'noopener');
+      askPw('Nhập mật khẩu để mở “' + it.title + '”', async pw => {
+        const r = await call({ action: 'unlock', id: it.id, password: pw }); if (r.ok) window.open(r.url, '_blank', 'noopener'); return r; });
+    };
+    c.onclick = open; c.onkeydown = e => { if (e.key === 'Enter') open(); };
+    c.append(t, m, d); g.append(c);
+  }
+}
+
+// Hộp nhập mật khẩu dùng chung. handler trả về {ok, error}
+function askPw(title, handler) {
+  $('#pTitle').textContent = title; $('#pIn').value = ''; $('#pErr').textContent = ''; pwHandler = handler;
+  $('#dPw').showModal(); $('#pIn').focus();
+}
+$('#fPw').onsubmit = async e => {
+  e.preventDefault(); const b = $('#pOk'); b.disabled = true; $('#pErr').textContent = '';
+  try { const r = await pwHandler($('#pIn').value); if (r.ok) $('#dPw').close(); else $('#pErr').textContent = r.error || 'Có lỗi xảy ra.'; }
+  catch (x) { $('#pErr').textContent = 'Không kết nối được máy chủ.'; }
+  b.disabled = false;
+};
+
+$('#addBtn').onclick = () => { $('#fAdd').reset(); $('#lpBox').hidden = true; $('#aErr').textContent = ''; $('#dAdd').showModal(); $('#aTitle').focus(); };
+$('#aLock').onchange = e => { $('#lpBox').hidden = !e.target.checked; $('#aLp').required = e.target.checked; };
+$('#fAdd').onsubmit = async e => {
+  e.preventDefault(); const b = $('#aOk'); b.disabled = true; $('#aErr').textContent = '';
+  const locked = $('#aLock').checked, url = $('#aUrl').value.trim();
+  const image = $('#aImg').value.trim() || (locked ? '' : shot(url));
+  try {
+    const r = await call({ action: 'add', title: $('#aTitle').value.trim(), url, image, locked, linkPassword: $('#aLp').value, adminPassword: $('#aAdmin').value });
+    if (r.ok) { $('#dAdd').close(); load(); } else $('#aErr').textContent = r.error || 'Có lỗi xảy ra.';
+  } catch (x) { $('#aErr').textContent = 'Không kết nối được máy chủ.'; }
+  b.disabled = false;
+};
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+$('#q').oninput = render;
+
+if (!API_URL) { $('#setup').hidden = false; $('#grid').innerHTML = ''; } else load();
+</script>
+</body>
+</html>
