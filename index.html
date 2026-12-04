@@ -31,6 +31,7 @@ input:focus-visible,button:focus-visible,.card:focus-visible{outline:2px solid v
 .lock{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;align-items:center;background:var(--amber);color:#1b1304;padding:3px 10px 3px 8px;border-radius:99px;font-size:12px;font-weight:700}
 .meta{padding:12px 14px 14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .del{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--danger);cursor:pointer;font-size:18px;line-height:1;opacity:0;transition:opacity .15s}
+.edt{right:44px;color:var(--ink)}
 .card:hover .del,.del:focus-visible{opacity:1}
 @media (hover:none){.del{opacity:1}}
 .empty{padding:60px 20px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:10px}
@@ -75,6 +76,23 @@ label{display:block;font-weight:500;margin:12px 0 4px}
   </form>
 </dialog>
 
+<dialog id="dEdit">
+  <form id="fEdit" method="dialog">
+    <h2>Sửa link</h2>
+    <label for="eTitle">Tên</label><input type="text" id="eTitle" required maxlength="80">
+    <label for="eUrl">Địa chỉ link</label><input type="url" id="eUrl" placeholder="https://">
+    <div class="hint" id="eUrlHint"></div>
+    <label for="eImg">Ảnh đại diện (không bắt buộc)</label><input type="url" id="eImg" placeholder="https://...">
+    <div class="hint">Để trống thì ảnh chụp trang web được tạo tự động (link khóa thì không có ảnh).</div>
+    <label for="ePos">Vị trí (1 = đầu tiên)</label><input type="number" id="ePos" min="1" style="width:100px">
+    <div class="chk"><input type="checkbox" id="eLock"><label for="eLock" style="margin:0">Khóa link bằng mật khẩu</label></div>
+    <div id="elpBox" hidden><label for="eLp">Mật khẩu để mở link này</label><input type="password" id="eLp" autocomplete="new-password"><div class="hint" id="eLpHint"></div></div>
+    <label for="eAdmin">Mật khẩu quản trị</label><input type="password" id="eAdmin" required autocomplete="current-password">
+    <div class="err" id="eErr" role="alert"></div>
+    <div class="row"><button type="button" class="btn" data-close>Hủy</button><button class="btn pri" id="eOk">Lưu thay đổi</button></div>
+  </form>
+</dialog>
+
 <dialog id="dPw">
   <form id="fPw" method="dialog">
     <h2 id="pTitle"></h2>
@@ -85,7 +103,7 @@ label{display:block;font-weight:500;margin:12px 0 4px}
 </dialog>
 
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbxilMSJf0mBrHOY1ICTKa3jy8xtlVs14-oYdc-Y4rTWnmwIoLAzUk3x69ydAowKqbBAWw/exec'; // Dán địa chỉ Web app Apps Script (kết thúc bằng /exec)
+const API_URL = ''; // Dán địa chỉ Web app Apps Script (kết thúc bằng /exec)
 
 const $ = s => document.querySelector(s);
 let items = [];
@@ -119,6 +137,8 @@ function render() {
     if (src) { const im = new Image(); im.alt = ''; im.loading = 'lazy'; im.src = src; im.onerror = ph; t.append(im); } else ph();
     if (it.locked) { const l = document.createElement('span'); l.className = 'lock'; l.textContent = '🔒 Đã khóa'; t.append(l); }
     const m = document.createElement('div'); m.className = 'meta'; m.textContent = it.title; m.title = it.title;
+    const ed = document.createElement('button'); ed.className = 'del edt'; ed.textContent = '✎'; ed.setAttribute('aria-label', 'Sửa ' + it.title);
+    ed.onclick = e => { e.stopPropagation(); openEdit(it); };
     const d = document.createElement('button'); d.className = 'del'; d.textContent = '×'; d.setAttribute('aria-label', 'Xóa ' + it.title);
     d.onclick = e => { e.stopPropagation(); askPw('Nhập mật khẩu quản trị để xóa “' + it.title + '”', async pw => {
       const r = await call({ action: 'delete', id: it.id, adminPassword: pw }); if (r.ok) { items = items.filter(x => x.id !== it.id); render(); } return r; }); };
@@ -128,7 +148,7 @@ function render() {
         const r = await call({ action: 'unlock', id: it.id, password: pw }); if (r.ok) window.open(r.url, '_blank', 'noopener'); return r; });
     };
     c.onclick = open; c.onkeydown = e => { if (e.key === 'Enter') open(); };
-    c.append(t, m, d); g.append(c);
+    c.append(t, m, ed, d); g.append(c);
   }
 }
 
@@ -154,6 +174,34 @@ $('#fAdd').onsubmit = async e => {
     const r = await call({ action: 'add', title: $('#aTitle').value.trim(), url, image, locked, linkPassword: $('#aLp').value, adminPassword: $('#aAdmin').value });
     if (r.ok) { $('#dAdd').close(); load(); } else $('#aErr').textContent = r.error || 'Có lỗi xảy ra.';
   } catch (x) { $('#aErr').textContent = 'Không kết nối được máy chủ.'; }
+  b.disabled = false;
+};
+
+let editing = null;
+function openEdit(it) {
+  editing = it; $('#fEdit').reset(); $('#eErr').textContent = '';
+  $('#eTitle').value = it.title;
+  $('#eUrl').value = it.locked ? '' : it.url;
+  $('#eUrl').required = false;
+  $('#eUrlHint').textContent = it.locked ? 'Để trống để giữ nguyên link hiện tại.' : '';
+  $('#eImg').value = it.image && !it.image.startsWith('https://s.wordpress.com/mshots/') ? it.image : '';
+  $('#ePos').value = items.indexOf(it) + 1; $('#ePos').max = items.length;
+  $('#eLock').checked = it.locked; $('#elpBox').hidden = !it.locked;
+  $('#eLpHint').textContent = it.locked ? 'Để trống để giữ mật khẩu hiện tại.' : '';
+  $('#dEdit').showModal(); $('#eTitle').focus();
+}
+$('#eLock').onchange = e => {
+  $('#elpBox').hidden = !e.target.checked;
+  $('#eLpHint').textContent = editing && editing.locked ? 'Để trống để giữ mật khẩu hiện tại.' : '';
+  $('#eLp').required = e.target.checked && !(editing && editing.locked);
+};
+$('#fEdit').onsubmit = async e => {
+  e.preventDefault(); const b = $('#eOk'); b.disabled = true; $('#eErr').textContent = '';
+  try {
+    const r = await call({ action: 'edit', id: editing.id, title: $('#eTitle').value.trim(), url: $('#eUrl').value.trim(), image: $('#eImg').value.trim(),
+      position: $('#ePos').value, locked: $('#eLock').checked, linkPassword: $('#eLp').value, adminPassword: $('#eAdmin').value });
+    if (r.ok) { $('#dEdit').close(); load(); } else $('#eErr').textContent = r.error || 'Có lỗi xảy ra.';
+  } catch (x) { $('#eErr').textContent = 'Không kết nối được máy chủ.'; }
   b.disabled = false;
 };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
