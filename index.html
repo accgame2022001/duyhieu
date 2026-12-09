@@ -103,11 +103,11 @@ label{display:block;font-weight:500;margin:12px 0 4px}
 </dialog>
 
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbxilMSJf0mBrHOY1ICTKa3jy8xtlVs14-oYdc-Y4rTWnmwIoLAzUk3x69ydAowKqbBAWw/exec'; // Dán địa chỉ Web app Apps Script (kết thúc bằng /exec)
+const API_URL = ''; // Dán địa chỉ Web app Apps Script (kết thúc bằng /exec)
 
 const $ = s => document.querySelector(s);
 let items = [];
-let pwHandler = null;
+let pwHandler = null, pwPre = false;
 
 async function call(body) {
   const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
@@ -144,8 +144,11 @@ function render() {
       const r = await call({ action: 'delete', id: it.id, adminPassword: pw }); if (r.ok) { items = items.filter(x => x.id !== it.id); render(); } return r; }); };
     const open = () => {
       if (!it.locked) return window.open(it.url, '_blank', 'noopener');
-      askPw('Nhập mật khẩu để mở “' + it.title + '”', async pw => {
-        const r = await call({ action: 'unlock', id: it.id, password: pw }); if (r.ok) window.open(r.url, '_blank', 'noopener'); return r; });
+      askPw('Nhập mật khẩu để mở “' + it.title + '”', async (pw, w) => {
+        const r = await call({ action: 'unlock', id: it.id, password: pw });
+        if (r.ok) { if (w) { try { w.opener = null; } catch (_) {} w.location.href = r.url; } else location.href = r.url; }
+        else if (w) w.close();
+        return r; }, true);
     };
     c.onclick = open; c.onkeydown = e => { if (e.key === 'Enter') open(); };
     c.append(t, m, ed, d); g.append(c);
@@ -153,14 +156,17 @@ function render() {
 }
 
 // Hộp nhập mật khẩu dùng chung. handler trả về {ok, error}
-function askPw(title, handler) {
+function askPw(title, handler, preOpen) {
+  pwPre = !!preOpen;
   $('#pTitle').textContent = title; $('#pIn').value = ''; $('#pErr').textContent = ''; pwHandler = handler;
   $('#dPw').showModal(); $('#pIn').focus();
 }
 $('#fPw').onsubmit = async e => {
   e.preventDefault(); const b = $('#pOk'); b.disabled = true; $('#pErr').textContent = '';
-  try { const r = await pwHandler($('#pIn').value); if (r.ok) $('#dPw').close(); else $('#pErr').textContent = r.error || 'Có lỗi xảy ra.'; }
-  catch (x) { $('#pErr').textContent = 'Không kết nối được máy chủ.'; }
+  // Mở tab trống ngay khi bấm (còn trong thao tác của người dùng) để điện thoại không chặn popup
+  const w = pwPre ? window.open('', '_blank') : null;
+  try { const r = await pwHandler($('#pIn').value, w); if (r.ok) $('#dPw').close(); else $('#pErr').textContent = r.error || 'Có lỗi xảy ra.'; }
+  catch (x) { if (w) w.close(); $('#pErr').textContent = 'Không kết nối được máy chủ.'; }
   b.disabled = false;
 };
 
